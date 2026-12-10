@@ -121,6 +121,20 @@
           "type": "boolean",
           "default": false,
           "description": "Run Raven in strict mode, warning about assumed termination, explicit free declarations and physically atomic blocks. Requires a verifier supporting LSP protocol 3 or later."
+        },
+        "ravenServer.backend": {
+          "scope": "resource",
+          "type": "string",
+          "enum": [
+            "vcg",
+            "symbolic"
+          ],
+          "enumDescriptions": [
+            "Generate one verification condition per procedure (the default).",
+            "Experimental: check procedures by symbolic execution of their resource transfers."
+          ],
+          "default": "vcg",
+          "description": "The verification backend Raven checks procedures with. Requires a verifier supporting LSP protocol 5 or later; an older one uses its default backend."
         }
       }
     },
@@ -138,6 +152,11 @@
       {
         "command": "raven.verifyStrict",
         "title": "Raven: Verify File in Strict Mode",
+        "category": "Raven"
+      },
+      {
+        "command": "raven.selectBackend",
+        "title": "Raven: Select Verification Backend",
         "category": "Raven"
       },
       {

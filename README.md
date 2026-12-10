@@ -52,6 +52,8 @@ Click **Verify this** above a member, module or named assertion (`assert a: ...`
 
 Use **Raven: Verify File in Strict Mode** from the Command Palette for a single strict verification of the active file, regardless of `ravenServer.strict`. It leaves the setting unchanged; subsequent automatic checks and **Raven: Verify File** use the configured mode.
 
+Use **Raven: Select Verification Backend** to switch between the default backend and Raven's experimental symbolic-execution backend; it sets `ravenServer.backend`.
+
 ## Configuration
 
 This extension provides the following settings:
@@ -61,6 +63,7 @@ This extension provides the following settings:
 * `ravenServer.cache`: Skip the checks of members verified before whose dependencies are unchanged. Needs a Raven verifier supporting LSP protocol 4 or later.
 * `ravenServer.trace.server`: Traces the communication between VS Code and the language server.
 * `ravenServer.strict`: Enable strict-mode warnings for assumed termination, explicit `free` declarations and physically atomic blocks. Defaults to `false`; can be set per workspace or folder. Requires a verifier supporting LSP protocol 3 or later. Warnings appear in the Problems panel and editor without marking verification as failed; successful verification is shown in yellow when strict warnings are present.
+* `ravenServer.backend`: The verification backend: `vcg` (the default) or the experimental `symbolic`. Requires a verifier supporting LSP protocol 5 or later.
 * `ravenServer.executablePath`: Path to the Raven executable. Leave empty to let the extension choose one; overrides the update channel.
 * `ravenServer.updateChannel`: `stable` (follow Raven releases), `tag` (use the release named by `ravenServer.ravenVersion`), or `bundled` (only ever use the shipped verifier).
 * `ravenServer.ravenVersion`: The release tag to use on the `tag` channel, e.g. `v1.4.0`.

@@ -172,11 +172,13 @@ interface ServerSettings {
 	smtTimeout: number;
 	highlightRelatedLocations: boolean;
 	cache: boolean;
+	backend: 'vcg' | 'symbolic';
 }
 
 // The global settings, used when the `workspace/configuration` request is not supported by the client.
 const defaultSettings: ServerSettings = {
-	strict: false, maxNumberOfProblems: 100, smtTimeout: 10000, highlightRelatedLocations: true, cache: true
+	strict: false, maxNumberOfProblems: 100, smtTimeout: 10000, highlightRelatedLocations: true, cache: true,
+	backend: 'vcg'
 };
 
 /** Where Raven keeps the fingerprints of verified members, in the extension's storage. */
@@ -516,8 +518,10 @@ async function validateTextDocument(
 			uri: textDocument.uri, version: textDocument.version, runId, contracts, modules, members, phase
 		});
 	};
+	// Set once the verifier's protocol is known.
+	let backendWarning: Diagnostic[] = [];
 	const resultFor = (result: CheckResult): VerificationResult => ({
-		diagnostics: result.diagnostics,
+		diagnostics: [...result.diagnostics, ...backendWarning],
 		state: result.unavailable !== undefined ? 'unavailable' : result.failed ? 'failed'
 			: result.diagnostics.some(d => d.code === 'strict') ? 'warnings' : 'succeeded',
 		message: result.unavailable
@@ -549,6 +553,13 @@ async function validateTextDocument(
 	// not get a flag that raven might reject outright -- same as the CLI's own default
 	// of `--extension default` when nothing auto-detects it.
 	const protocol = lspProtocol ?? 0;
+	// Protocol 5: Raven accepts --backend; an older one checks with its only backend.
+	if (settings.backend === 'symbolic' && protocol < 5) backendWarning = [{
+		severity: DiagnosticSeverity.Warning,
+		range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+		message: 'The symbolic backend requires a newer Raven verifier (LSP protocol 5 or later); this check used the default backend.',
+		source: 'raven'
+	}];
 	// Protocol 4: Raven stops after this many errors; 0 means no limit. Without the flag, it
 	// has no limit under --lsp-mode.
 	const maxErrors = settings.maxNumberOfProblems;
@@ -566,6 +577,7 @@ async function validateTextDocument(
 		// Protocol 3: Raven also reports annotations, such as inherited contracts.
 		...(protocol >= 3 ? ["--lsp-annotations"] : []),
 		...(protocol >= 2 ? ["--extension", "auto"] : []),
+		...(protocol >= 5 ? ["--backend", settings.backend === 'symbolic' ? 'symbolic' : 'vcg'] : []),
 		...maxErrorsArgs,
 		...smtTimeoutArgs,
 		...cacheArgs,

@@ -591,6 +591,22 @@ export function activate(context: ExtensionContext) {
 	}));
 	context.subscriptions.push(vscode.commands.registerCommand('raven.verifyStrict', () => verifyFile(true)));
 
+	context.subscriptions.push(vscode.commands.registerCommand('raven.selectBackend', async () => {
+		const editor = getActiveRavenEditor();
+		const config = workspace.getConfiguration('ravenServer', editor?.document.uri);
+		const current = config.get<string>('backend', 'vcg');
+		const backends = [
+			{ label: 'vcg', description: 'Verification condition generation (default)' },
+			{ label: 'symbolic', description: 'Symbolic execution of resource transfers (experimental)' }
+		];
+		const picked = await vscode.window.showQuickPick(
+			backends.map(b => ({ ...b, picked: b.label === current, detail: b.label === current ? 'Current' : undefined })),
+			{ placeHolder: 'The backend Raven verifies with' });
+		if (!picked || picked.label === current) return;
+		await config.update('backend', picked.label, workspace.workspaceFolders
+			? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global);
+	}));
+
 	context.subscriptions.push(vscode.commands.registerCommand('raven.updateVerifier', () =>
 		checkForUpdate(context, true)));
 
@@ -612,7 +628,8 @@ export function activate(context: ExtensionContext) {
 			|| event.affectsConfiguration('ravenServer.ravenVersion')) {
 			refreshBinary(context);
 		}
-		if (event.affectsConfiguration('ravenServer.strict')) invalidateVerificationStates();
+		if (event.affectsConfiguration('ravenServer.strict')
+			|| event.affectsConfiguration('ravenServer.backend')) invalidateVerificationStates();
 		if (event.affectsConfiguration('ravenServer.showGutterIcons')) {
 			refreshAllGutterIcons();
 		}

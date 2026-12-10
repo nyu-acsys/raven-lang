@@ -225,7 +225,7 @@ export function inlayHintsOf(counterexamples: Counterexamples, text: string): In
 			: '**Possible counterexample**: the solver could not decide the check, so these values may contradict quantified facts.';
 		return [{
 			position: { line: end, character: entry.range.end.character },
-			label: entry.certain ? label : `possibly ${label}`,
+			label,
 			paddingLeft: true,
 			tooltip: {
 				kind: 'markdown',

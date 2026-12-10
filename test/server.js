@@ -450,6 +450,26 @@ if (text.includes('SLOW')) setTimeout(emit, 150); else emit();
 		send({ method: 'raven/executable', params: { executable, lspProtocol: 3 } });
 		console.log('  ok   the limit on problems is passed to verifiers supporting protocol 4 only, and its note names the setting');
 
+		const backendUri = pathToFileURL(path.join(dir, 'backend.rav')).toString();
+		settings.set(backendUri, { ...defaultSettings, backend: 'symbolic' });
+		for (const lspProtocol of [5, 4]) {
+			send({ method: 'raven/executable', params: { executable, lspProtocol } });
+			send({ method: 'textDocument/didOpen', params: { textDocument: { uri: backendUri, languageId: 'raven', version: 1, text: 'program' } } });
+			const found = await diagnostics(backendUri);
+			const args = calls().at(-1);
+			if (lspProtocol >= 5) {
+				assert.strictEqual(args[args.indexOf('--backend') + 1], 'symbolic');
+				assert.deepStrictEqual(found, []);
+			} else {
+				assert(!args.includes('--backend'));
+				assert.deepStrictEqual(found.map(d => d.severity), [2]);
+				assert.match(found[0].message, /symbolic backend requires .*protocol 5/);
+			}
+			send({ method: 'textDocument/didClose', params: { textDocument: { uri: backendUri } } });
+		}
+		send({ method: 'raven/executable', params: { executable, lspProtocol: 3 } });
+		console.log('  ok   the backend is passed to verifiers supporting protocol 5 only, and an older one warns of the symbolic backend');
+
 		const timeoutUri = pathToFileURL(path.join(dir, 'timeout.rav')).toString();
 		settings.set(timeoutUri, { ...defaultSettings, smtTimeout: 2500 });
 		send({ method: 'textDocument/didOpen', params: { textDocument: { uri: timeoutUri, languageId: 'raven', version: 1, text: 'program' } } });

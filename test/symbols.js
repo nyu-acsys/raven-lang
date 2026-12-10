@@ -92,7 +92,7 @@ const counterexamples = {
 assert.deepStrictEqual(counterexamples.entries[0].values.map(v => v.name), ['x', 'y', 'r', 'r.f']);
 const [hint] = inlayHintsOf(counterexamples, text(failing));
 assert.deepStrictEqual(hint.position, { line: 2, character: 16 });
-assert.strictEqual(hint.label, 'possibly y = 6, r.f = 7 (permission 1)');
+assert.strictEqual(hint.label, 'y = 6, r.f = 7 (permission 1)');
 assert(hint.tooltip.value.startsWith('**Possible counterexample**'));
 assert(hint.tooltip.value.endsWith('```\nx = 3\ny = 6\nr = Ref#1\nr.f = 7 (permission 1)\n```'));
 assert.deepStrictEqual(inlayHintsOf(counterexamples, text(['// new', ...failing])).map(h => h.position.line), [3]);
