@@ -184,18 +184,42 @@ export interface CounterexampleEntry {
 	range: Range,
 	certain: boolean,
 	values: { name: string, value: string }[],
+	/** The counterexample as Raven reports it, with its sections, if it has them. */
+	text?: string[],
 	/** The arm taken at each conditional its path passed before the failure, by condition. */
 	branches?: { range: Range, label: string }[]
 }
 
 export interface Counterexamples { version: number, lines: string[], entries: CounterexampleEntry[] }
 
-/** The values Raven reports for an entry of kind Counterexample, one `name = value` a line. */
+const REFERENCE = /Ref#\d+/g;
+
+/** The names of the resources a failing check finds and asks for. */
+const CHECKED_RESOURCES = new Set(['available', 'requested']);
+
+/**
+ * The values Raven reports for an entry of kind Counterexample, one `name = value` a line.
+ * Indented lines, such as the symbolic heap, give no values. A name with a reference, such
+ * as `Ref#1.f`, is given by each variable holding the reference instead, as in `r.f`.
+ */
 export function counterexampleValues(message: string[]): { name: string, value: string }[] {
-	return message.flatMap(line => {
+	const values = message.flatMap(line => {
 		const at = line.indexOf(' = ');
-		return at > 0 ? [{ name: line.slice(0, at), value: line.slice(at + 3) }] : [];
+		return at > 0 && !/^\s/.test(line) ? [{ name: line.slice(0, at), value: line.slice(at + 3) }] : [];
 	});
+	const holders = new Map<string, string[]>();
+	for (const { name, value } of values) {
+		if (/^[A-Za-z_][A-Za-z0-9_']*$/.test(name) && /^Ref#\d+$/.test(value)) {
+			holders.set(value, [...(holders.get(value) ?? []), name]);
+		}
+	}
+	const aliases = (name: string): string[] => {
+		const reference = name.match(REFERENCE)?.find(r => holders.has(r));
+		if (!reference) return [name];
+		const [before, ...after] = name.split(reference);
+		return holders.get(reference)!.flatMap(holder => aliases(before + holder + after.join(reference)));
+	};
+	return values.flatMap(({ name, value }) => aliases(name).map(alias => ({ name: alias, value })));
 }
 
 /** The variables and fields such as `r.f` that [text] mentions. */
@@ -212,27 +236,34 @@ function mentioned(text: string): Set<string> {
 export function inlayHintsOf(counterexamples: Counterexamples, text: string): InlayHint[] {
 	const current = text.split('\n');
 	const map = lineMap(counterexamples.lines, current);
-	return counterexamples.entries.flatMap(entry => {
+	// The failures at one position, such as the paths of one check, share a hint.
+	const atPosition = new Map<string, { position: Position, labels: string[], tooltips: string[] }>();
+	for (const entry of counterexamples.entries) {
 		const start = map(entry.range.start.line);
 		const end = map(entry.range.end.line);
-		if (start === undefined || end === undefined) return [];
+		if (start === undefined || end === undefined) continue;
 		const failing = current.slice(start, end + 1).join('\n');
 		const names = mentioned(failing);
-		const shown = entry.values.filter(v => names.has(v.name));
+		// The resources a failing check finds and asks for are always shown.
+		const shown = entry.values.filter(v => names.has(v.name) || CHECKED_RESOURCES.has(v.name));
 		const label = (shown.length > 0 ? shown : entry.values).map(v => `${v.name} = ${v.value}`).join(', ');
 		const note = entry.certain
 			? '**Counterexample**: values for which the check fails.'
 			: '**Possible counterexample**: the solver could not decide the check, so these values may contradict quantified facts.';
-		return [{
-			position: { line: end, character: entry.range.end.character },
-			label,
-			paddingLeft: true,
-			tooltip: {
-				kind: 'markdown',
-				value: `${note}\n\n\`\`\`\n${entry.values.map(v => `${v.name} = ${v.value}`).join('\n')}\n\`\`\``
-			}
-		}];
-	});
+		const lines = entry.text ?? entry.values.map(v => `${v.name} = ${v.value}`);
+		const position = { line: end, character: entry.range.end.character };
+		const key = `${position.line}:${position.character}`;
+		const hint = atPosition.get(key) ?? { position, labels: [], tooltips: [] };
+		hint.labels.push(label);
+		hint.tooltips.push(`${note}\n\n\`\`\`\n${lines.join('\n')}\n\`\`\``);
+		atPosition.set(key, hint);
+	}
+	return [...atPosition.values()].map(hint => ({
+		position: hint.position,
+		label: hint.labels.join(' | '),
+		paddingLeft: true,
+		tooltip: { kind: 'markdown', value: hint.tooltips.join('\n\n---\n\n') }
+	}));
 }
 
 /**

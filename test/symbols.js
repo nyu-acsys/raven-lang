@@ -101,6 +101,35 @@ const unmentioned = { ...counterexamples, entries: [{ ...counterexamples.entries
 assert.strictEqual(inlayHintsOf(unmentioned, text(failing))[0].label, 'x = 3, y = 6, r = Ref#1, r.f = 7 (permission 1)');
 console.log('  ok   inlay hints show the values a failure mentions, or all, on unchanged lines');
 
+const symbolic = [
+	'r = Ref#1', 's = Ref#1', 'Heap at statement entry (model)', 'Ref#1.f = 4 (permission 1)',
+	'Ref#2.f = 5 (permission 1)', 'predicate p at Ref#1 = agree', 'Failing resource check (model)',
+	'available = nothing', 'requested = own(r.f, 4)', 'Symbolic heap at statement entry (ordered updates from empty)',
+	'  $symbolic^3($key) at update = $key == r ? frac_chunk(4, 1.0) : id'
+];
+assert.deepStrictEqual(counterexampleValues(symbolic).map(v => v.name), [
+	'r', 's', 'r.f', 's.f', 'Ref#2.f', 'predicate p at r', 'predicate p at s', 'available', 'requested'
+]);
+console.log('  ok   values are named by the variables holding their references, and indented lines give none');
+
+const exhaling = ['proc q(r: Ref, s: Ref) {', '  exhale own(r.f, 4);', '  assert false;', '}'];
+const paths2 = {
+	version: 1,
+	lines: exhaling,
+	entries: [
+		{ range: range(1, 9, 20), certain: true, values: counterexampleValues(symbolic), text: symbolic },
+		{ range: range(2, 9, 14), certain: true, values: counterexampleValues(['r = Ref#1', 'b = true']) },
+		{ range: range(2, 9, 14), certain: false, values: counterexampleValues(['r = Ref#1', 'b = false']) }
+	]
+};
+const [exhaled, merged] = inlayHintsOf(paths2, text(exhaling));
+assert.strictEqual(exhaled.label, 'r.f = 4 (permission 1), available = nothing, requested = own(r.f, 4)');
+assert(exhaled.tooltip.value.includes('Heap at statement entry (model)\nRef#1.f = 4 (permission 1)'));
+assert(exhaled.tooltip.value.includes('\n  $symbolic^3($key) at update'));
+assert.strictEqual(merged.label, 'r = Ref#1, b = true | r = Ref#1, b = false');
+assert(merged.tooltip.value.includes('**Counterexample**') && merged.tooltip.value.includes('**Possible counterexample**'));
+console.log('  ok   a hint shows a counterexample as reported, and the failures at one position share one');
+
 const procOutline = { version: 1, lines: failing, entries: [entry('p', 'proc', 0, 5, 6, 3, 1)] };
 assert.deepStrictEqual(counterexampleValue(counterexamples, procOutline, text(failing), { line: 1, character: 7 }, 'y'),
 	{ line: 2, value: '6', certain: false });

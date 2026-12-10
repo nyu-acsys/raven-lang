@@ -657,7 +657,8 @@ async function validateTextDocument(
 				if (previousError) counterexamples.push({
 					range: previousError.range,
 					certain: (err as { certain?: boolean }).certain === true,
-					values: counterexampleValues(err.message)
+					values: counterexampleValues(err.message),
+					text: err.message
 				});
 			} else if (err.kind === "Limit") {
 				// Protocol 4: Raven stopped after the maximal number of errors.
