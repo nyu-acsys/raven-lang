@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Bundle Raven 1.8.0.
+- The extension is no longer published for Intel Macs (`darwin-x64`).
 - `assume` and `inhale` are highlighted like `free`, as they introduce assumptions Raven does not check.
 - Counterexample hints no longer start with "possibly"; their tooltip still says whether the values are certain.
 

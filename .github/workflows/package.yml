@@ -23,10 +23,6 @@ jobs:
             raven_artifact: raven-linux-arm64
             z3_asset_regex: arm64-glibc
             bin_ext: ""
-          - vsce_target: darwin-x64
-            raven_artifact: raven-darwin-x64
-            z3_asset_regex: x64-osx
-            bin_ext: ""
           - vsce_target: darwin-arm64
             raven_artifact: raven-darwin-arm64
             z3_asset_regex: arm64-osx

@@ -49,7 +49,6 @@ export function platformAsset(): string | undefined {
 	const targets: Record<string, string> = {
 		'linux-x64': 'raven-linux-x64',
 		'linux-arm64': 'raven-linux-arm64',
-		'darwin-x64': 'raven-darwin-x64',
 		'darwin-arm64': 'raven-darwin-arm64',
 		'win32-x64': 'raven-win32-x64'
 	};
